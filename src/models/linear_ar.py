@@ -19,8 +19,8 @@ def fit_predict_linear_ar(
     if design.empty:
         return np.repeat(float(train_df[target_col].iloc[-1]), len(test_df))
 
-    X_train = design[[f"lag_{lag}" for lag in lags]]
-    y_train = design[target_col]
+    X_train = design[[f"lag_{lag}" for lag in lags]].to_numpy()
+    y_train = design[target_col].to_numpy()
     model = LinearRegression()
     model.fit(X_train, y_train)
 
