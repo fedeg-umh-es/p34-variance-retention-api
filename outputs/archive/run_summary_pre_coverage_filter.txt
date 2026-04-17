@@ -1,0 +1,49 @@
+======================================================================
+P34 — Run Manifest
+======================================================================
+started_at       : 2026-04-17T20:14:19
+elapsed_total_s  : 0.2
+git_commit       : 9e7cc06
+
+── CLI parameters ──
+  panels                : ['pm10_regular']
+  horizon               : 7
+  step                  : 7
+  min_train_size        : 180
+  seasonal_lag          : 7
+  lags_ar               : [1, 2, 3, 7]
+  lags_boost            : [1, 2, 3, 7, 14]
+  skip_existing         : True
+  min_observed          : 365
+  series_filter         : ['pm10__madrid__18']
+
+── Summary ──
+  panels run       : 1
+  series processed : 1
+  series skipped   : 0  (no valid folds)
+  series errors    : 0
+
+── Panel: pm10_regular ──
+  elapsed_s          : 0.2
+  series_processed   : 1
+  series_skipped     : 0
+  series_errors      : 0
+  models             : ['persistence', 'seasonal_persistence', 'linear_ar', 'boosting_tabular']
+  horizon            : 7
+  min_train_size     : 180
+  step               : 7
+  min_observed       : 365
+  n_series_total     : 1
+  n_series_eligible  : 1
+  n_series_excluded  : 0
+
+  artifacts:
+    predictions_by_series_dir         : /Users/federicogarciacrespi/Public/p34-variance-retention-api/P34/outputs/predictions/by_series
+    all_predictions_path              : /Users/federicogarciacrespi/Public/p34-variance-retention-api/P34/outputs/predictions/pm10_regular_all_predictions.parquet
+    metrics_csv                       : /Users/federicogarciacrespi/Public/p34-variance-retention-api/P34/outputs/metrics/pm10_regular_forecast_metrics.csv
+    skill_csv                         : /Users/federicogarciacrespi/Public/p34-variance-retention-api/P34/outputs/metrics/pm10_regular_skill_by_horizon.csv
+    variance_retention_csv            : /Users/federicogarciacrespi/Public/p34-variance-retention-api/P34/outputs/tables/pm10_regular_variance_retention_summary.csv
+    run_summary_csv                   : /Users/federicogarciacrespi/Public/p34-variance-retention-api/P34/outputs/reports/pm10_regular_run_summary.csv
+    coverage_table_path               : /Users/federicogarciacrespi/Public/p34-variance-retention-api/P34/outputs/tables/pm10_regular_series_coverage.csv
+
+======================================================================

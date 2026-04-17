@@ -87,6 +87,7 @@ def format_run_manifest(
         _line(f"  min_train_size     : {r.get('min_train_size')}")
         _line(f"  step               : {r.get('step')}")
         _line(f"  min_observed       : {r.get('min_observed')}")
+        _line(f"  coverage_rule      : {r.get('coverage_rule')}")
         _line(f"  n_series_total     : {r.get('n_series_total')}")
         _line(f"  n_series_eligible  : {r.get('n_series_eligible')}")
         _line(f"  n_series_excluded  : {r.get('n_series_excluded')}")
