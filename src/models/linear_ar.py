@@ -1,0 +1,34 @@
+"""Linear autoregressive tabular model."""
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+from features.lags import add_lag_features
+
+
+def fit_predict_linear_ar(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    lags: list[int] | None = None,
+    target_col: str = "y",
+) -> np.ndarray:
+    """Fit a linear autoregressive model using lag features from train only."""
+    lags = lags or [1, 2, 3, 7]
+    design = add_lag_features(train_df[[target_col]].copy(), target_col=target_col, lags=lags).dropna()
+    if design.empty:
+        return np.repeat(float(train_df[target_col].iloc[-1]), len(test_df))
+
+    X_train = design[[f"lag_{lag}" for lag in lags]]
+    y_train = design[target_col]
+    model = LinearRegression()
+    model.fit(X_train, y_train)
+
+    history = train_df[target_col].tolist()
+    preds: list[float] = []
+    for _ in range(len(test_df)):
+        row = np.array([[history[-lag] for lag in lags]], dtype=float)
+        pred = float(model.predict(row)[0])
+        preds.append(pred)
+        history.append(pred)
+    return np.array(preds, dtype=float)
