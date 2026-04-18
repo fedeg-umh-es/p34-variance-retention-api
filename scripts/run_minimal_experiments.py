@@ -28,6 +28,7 @@ python scripts/run_minimal_experiments.py --step 14
 
 import argparse
 import datetime
+import os
 import sys
 from pathlib import Path
 
@@ -91,9 +92,18 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    # ------------------------------------------------------------------
+    # Run-scoped output root.  Every run writes to its own directory
+    # under outputs/runs/<run_id>/ so artefacts are isolated and
+    # traceable.
+    # ------------------------------------------------------------------
+    run_id = f"{datetime.datetime.now().strftime('%Y%m%dT%H%M%S%f')}_{os.getpid()}"
+    run_root = OUTPUTS_DIR / "runs" / run_id
+    run_root.mkdir(parents=True, exist_ok=True)
+
     logger = get_logger(
         "run_minimal_experiments",
-        OUTPUTS_DIR / "logs" / "run_minimal_experiments.log",
+        run_root / "logs" / "run_minimal_experiments.log",
     )
 
     # ------------------------------------------------------------------
@@ -122,9 +132,9 @@ def main() -> None:
 
     started_at = datetime.datetime.now()
     logger.info(
-        "Starting P34 experiments — panels=%s, horizon=%d, step=%d, "
+        "Starting P34 experiments — run_id=%s, panels=%s, horizon=%d, step=%d, "
         "min_train=%d, seasonal_lag=%d, lags_ar=%s, lags_boost=%s",
-        panels, args.horizon, args.step, args.min_train_size,
+        run_id, panels, args.horizon, args.step, args.min_train_size,
         args.seasonal_lag, args.lags_ar, args.lags_boost,
     )
 
@@ -139,7 +149,7 @@ def main() -> None:
             models=models,
             horizon=args.horizon,
             min_train_size=args.min_train_size,
-            output_root=OUTPUTS_DIR,
+            output_root=run_root,
             skip_existing=args.skip_existing,
             selected_series=series_by_panel.get(panel_name),
             step=args.step,
@@ -156,6 +166,7 @@ def main() -> None:
     # ------------------------------------------------------------------
     elapsed_total = (datetime.datetime.now() - started_at).total_seconds()
     cli_args = {
+        "run_id": run_id,
         "panels": panels,
         "horizon": args.horizon,
         "step": args.step,
@@ -167,7 +178,7 @@ def main() -> None:
         "min_observed": args.min_observed,
         "series_filter": args.series,
     }
-    manifest_path = OUTPUTS_DIR / "reports" / "run_summary.txt"
+    manifest_path = run_root / "reports" / "run_summary.txt"
     write_run_manifest(results, cli_args, started_at.isoformat(timespec="seconds"), elapsed_total, manifest_path)
     logger.info("Run manifest written: %s", manifest_path)
 
