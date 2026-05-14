@@ -1,0 +1,22 @@
+MISSING DATA REPORT – PM10 Variance-Retention Manuscript
+=========================================================
+
+Searched directories:
+  data/
+  results/
+  outputs/
+  artifacts/
+  evaluation/
+
+File extensions searched: .csv  .parquet  .pq  .feather
+Filename keywords searched: forecast  prediction  rolling  eval  horizon
+
+Result: No candidate forecast/prediction files found.
+
+Required columns for episode trace figure:
+  Time column       : timestamp | datetime | date | time
+  Observed column   : observed  | y_true   | obs  | target
+  LightGBM pred     : lightgbm  (or lgbm / lgb)
+  SARIMA pred       : sarima    (or sarimax / arima)
+  Persistence pred  : persistence (or naive)
+  Horizon column    : horizon
