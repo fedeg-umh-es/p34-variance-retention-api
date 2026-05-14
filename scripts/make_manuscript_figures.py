@@ -3,16 +3,18 @@
 Produces:
   figures/fig_rolling_origin_design.pdf
   figures/fig_rolling_origin_design.png
-  figures/fig_episode_trace_<station>.pdf  (one per station, if data available)
-  figures/fig_episode_trace_<station>.png
+  figures/fig_episode_trace_<label>.pdf  (one per candidate file, if data available)
+  figures/fig_episode_trace_<label>.png
 
-Required columns in prediction data
-  (at least one of): timestamp, datetime, date, time
+Wide-format prediction files need columns:
+  (at least one of): timestamp, datetime, date, time, forecast_timestamp
   (at least one of): observed, y_true, obs, target
-  lightgbm prediction column
-  sarima prediction column
-  persistence prediction column
-  horizon
+  boosting model  : lightgbm | lgbm | lgb | xgboost | xgb | xgboost_direct
+  sarima model    : sarima | sarimax | arima
+  persistence     : persistence | naive
+  horizon         : horizon
+
+Long-format prediction files (model + y_pred columns) are auto-pivoted.
 """
 
 from __future__ import annotations
@@ -52,9 +54,13 @@ CANDIDATE_DIRS = ["data", "results", "outputs", "artifacts", "evaluation"]
 CANDIDATE_EXTS = {".csv", ".parquet", ".pq", ".feather"}
 CANDIDATE_KEYWORDS = {"forecast", "prediction", "rolling", "eval", "horizon"}
 
-TIME_COLS = ["timestamp", "datetime", "date", "time"]
+TIME_COLS = ["forecast_timestamp", "timestamp", "datetime", "date", "time"]
 OBS_COLS = ["observed", "y_true", "obs", "target"]
-PRED_COLS_REQUIRED = ["lightgbm", "sarima", "persistence"]
+
+# Boosting model: prefer lightgbm names, fall back to xgboost variants
+BOOST_NAMES = ["lightgbm", "lgbm", "lgb", "xgboost_direct", "xgboost", "xgb"]
+SARIMA_NAMES = ["sarima", "sarimax", "arima"]
+PERSIST_NAMES = ["persistence", "naive"]
 
 
 def _find_candidates() -> list[Path]:
@@ -159,24 +165,69 @@ def _fig_rolling_origin_design() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Long-format pivot
+# ---------------------------------------------------------------------------
+
+def _pivot_long_to_wide(df: "pd.DataFrame") -> "pd.DataFrame | None":
+    """Pivot long-format (model, y_pred) to wide if possible. Returns None if not applicable."""
+    cols = {c.lower(): c for c in df.columns}
+    if "model" not in cols or "y_pred" not in cols:
+        return None
+
+    model_col = cols["model"]
+    ypred_col = cols["y_pred"]
+
+    # time column
+    time_col = None
+    for t in TIME_COLS:
+        if t in cols:
+            time_col = cols[t]
+            break
+    if time_col is None:
+        return None
+
+    # observed column (may be y_true in long format)
+    obs_col = None
+    for o in OBS_COLS:
+        if o in cols:
+            obs_col = cols[o]
+            break
+
+    group_cols = [time_col]
+    if obs_col:
+        group_cols.append(obs_col)
+
+    wide = df.pivot_table(index=group_cols, columns=model_col, values=ypred_col, aggfunc="mean")
+    wide = wide.reset_index()
+    wide.columns.name = None
+    return wide
+
+
+# ---------------------------------------------------------------------------
 # Figure 2 – Episode trace (requires prediction data)
 # ---------------------------------------------------------------------------
 
 def _fig_episode_trace(df: "pd.DataFrame", label: str) -> None:
     """Line plot of observed vs model predictions for one episode/station."""
+    # Auto-pivot long-format files
+    pivoted = _pivot_long_to_wide(df)
+    if pivoted is not None:
+        print(f"  detected long format → pivoted to wide ({list(pivoted.columns)})")
+        df = pivoted
+
     time_col = _find_col(df, TIME_COLS)
     obs_col = _find_col(df, OBS_COLS)
-    lgb_col = _find_col(df, ["lightgbm", "lgbm", "lgb"])
-    sar_col = _find_col(df, ["sarima", "sarimax", "arima"])
-    per_col = _find_col(df, ["persistence", "naive"])
+    boost_col = _find_col(df, BOOST_NAMES)
+    sar_col = _find_col(df, SARIMA_NAMES)
+    per_col = _find_col(df, PERSIST_NAMES)
 
     missing = []
     if time_col is None:
         missing.append("time column")
     if obs_col is None:
         missing.append("observed column")
-    if lgb_col is None:
-        missing.append("lightgbm column")
+    if boost_col is None:
+        missing.append("boosting model column (lightgbm/xgboost)")
     if sar_col is None:
         missing.append("sarima column")
     if per_col is None:
@@ -186,15 +237,23 @@ def _fig_episode_trace(df: "pd.DataFrame", label: str) -> None:
         print(f"  [skip episode trace for {label}]: missing {', '.join(missing)}")
         return
 
+    # Use a horizon-1 slice if horizon column exists (cleaner trace)
+    hor_col = _find_col(df, ["horizon"])
     plot_df = df.copy()
+    if hor_col is not None and 1 in plot_df[hor_col].values:
+        plot_df = plot_df[plot_df[hor_col] == 1].copy()
+        print(f"  using horizon=1 slice ({len(plot_df)} rows)")
+
     plot_df[time_col] = pd.to_datetime(plot_df[time_col], errors="coerce")
     plot_df = plot_df.dropna(subset=[time_col]).sort_values(time_col)
+
+    boost_label = "XGBoost" if "xgboost" in boost_col.lower() else "LightGBM"
 
     fig, ax = plt.subplots(figsize=(10, 4))
     ax.plot(plot_df[time_col], plot_df[obs_col],
             color="#333333", lw=1.5, label="Observed", zorder=5)
-    ax.plot(plot_df[time_col], plot_df[lgb_col],
-            color="#4C72B0", lw=1.2, ls="--", label="LightGBM", alpha=0.9)
+    ax.plot(plot_df[time_col], plot_df[boost_col],
+            color="#4C72B0", lw=1.2, ls="--", label=boost_label, alpha=0.9)
     ax.plot(plot_df[time_col], plot_df[sar_col],
             color="#DD8452", lw=1.2, ls="-.", label="SARIMA", alpha=0.9)
     ax.plot(plot_df[time_col], plot_df[per_col],
